@@ -17,7 +17,10 @@ from app.db.base import Base
 
 
 @pytest_asyncio.fixture
-async def db_session():
+async def session_factory():
+    """One shared in-memory SQLite DB (via StaticPool) for the whole test —
+    used both for the FastAPI request-scoped session override AND for the
+    background research task's session, so both see the same data."""
     engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -26,15 +29,19 @@ async def db_session():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
-    session_factory = async_sessionmaker(bind=engine, expire_on_commit=False, class_=AsyncSession)
-    async with session_factory() as session:
-        yield session
-
+    factory = async_sessionmaker(bind=engine, expire_on_commit=False, class_=AsyncSession)
+    yield factory
     await engine.dispose()
 
 
 @pytest_asyncio.fixture
-async def client(db_session):
+async def db_session(session_factory):
+    async with session_factory() as session:
+        yield session
+
+
+@pytest_asyncio.fixture
+async def client(session_factory, db_session):
     from app.api.deps import get_db
     from app.main import app
 
