@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from app.api.routes import auth, files, projects
+from app.api.routes import auth, chat, files, projects
 from app.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.rate_limit import limiter
@@ -40,6 +40,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router, prefix=settings.api_base_path)
     app.include_router(projects.router, prefix=settings.api_base_path)
     app.include_router(files.router, prefix=settings.api_base_path)
+    app.include_router(chat.router, prefix=settings.api_base_path)
 
     @app.get("/health", tags=["health"])
     async def health() -> dict:

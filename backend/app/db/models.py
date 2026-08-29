@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import JSON, DateTime, ForeignKey, Integer, Numeric, String, Text
@@ -23,6 +23,10 @@ JSONType = JSONB().with_variant(JSON(), "sqlite")
 TZDateTime = DateTime(timezone=True)
 
 
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def _uuid_pk() -> Mapped[uuid.UUID]:
     return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
 
@@ -34,7 +38,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String, unique=True, nullable=False, index=True)
     hashed_password: Mapped[str] = mapped_column(String, nullable=False)
     full_name: Mapped[str | None] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(TZDateTime, default=_utcnow, server_default=func.now())
 
     projects: Mapped[list["ResearchProject"]] = relationship(back_populates="owner")
 
@@ -53,8 +57,8 @@ class ResearchProject(Base):
     business_goal: Mapped[str | None] = mapped_column(Text, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String, nullable=False, default="draft")
-    created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now(), onupdate=func.now())
+    created_at: Mapped[datetime] = mapped_column(TZDateTime, default=_utcnow, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(TZDateTime, default=_utcnow, onupdate=_utcnow, server_default=func.now())
 
     owner: Mapped["User"] = relationship(back_populates="projects")
     files: Mapped[list["UploadedFile"]] = relationship(back_populates="project", cascade="all, delete-orphan")
@@ -74,7 +78,7 @@ class UploadedFile(Base):
     storage_path: Mapped[str] = mapped_column(String, nullable=False)
     extracted_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_provider: Mapped[str] = mapped_column(String, nullable=False, default="local")
-    created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(TZDateTime, default=_utcnow, server_default=func.now())
 
     project: Mapped["ResearchProject"] = relationship(back_populates="files")
 
@@ -106,7 +110,7 @@ class ResearchEvent(Base):
     event_type: Mapped[str] = mapped_column(String, nullable=False)
     tool_name: Mapped[str | None] = mapped_column(String, nullable=True)
     payload: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(TZDateTime, default=_utcnow, server_default=func.now())
 
     run: Mapped["ResearchRun"] = relationship(back_populates="events")
 
@@ -120,7 +124,7 @@ class ResearchReportRow(Base):
     report_json: Mapped[dict] = mapped_column(JSONType, nullable=False)
     ama_score_json: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     status: Mapped[str] = mapped_column(String, nullable=False, default="pending_review")
-    created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(TZDateTime, default=_utcnow, server_default=func.now())
 
     project: Mapped["ResearchProject"] = relationship(back_populates="reports")
     sources: Mapped[list["SourceRow"]] = relationship(back_populates="report", cascade="all, delete-orphan")
@@ -146,6 +150,6 @@ class ChatMessage(Base):
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("research_projects.id"), nullable=False)
     role: Mapped[str] = mapped_column(String, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(TZDateTime, default=_utcnow, server_default=func.now())
 
     project: Mapped["ResearchProject"] = relationship(back_populates="messages")
