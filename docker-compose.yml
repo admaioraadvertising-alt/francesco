@@ -1,0 +1,27 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ama
+      POSTGRES_PASSWORD: ama
+      POSTGRES_DB: ama_researcher
+    ports:
+      - "5432:5432"
+    volumes:
+      - ama_postgres_data:/var/lib/postgresql/data
+
+  backend:
+    build: ./backend
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://ama:ama@postgres:5432/ama_researcher
+    depends_on:
+      - postgres
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/uploads:/app/uploads
+
+volumes:
+  ama_postgres_data:
