@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import AnyUrl, BaseModel, Field, field_validator
 
 from app.schemas.research import AMAResearchScore, ResearchReport
 
@@ -27,6 +27,22 @@ class NewProjectRequest(BaseModel):
     target_audience: str | None = None
     business_goal: str | None = None
     notes: str | None = None
+
+    @field_validator("website")
+    @classmethod
+    def _validate_website(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        candidate = value.strip()
+        if "://" not in candidate:
+            candidate = f"https://{candidate}"
+        try:
+            parsed = AnyUrl(candidate)
+        except Exception as exc:  # noqa: BLE001
+            raise ValueError(f"'{value}' is not a valid website URL.") from exc
+        if parsed.scheme not in ("http", "https") or not parsed.host or "." not in parsed.host:
+            raise ValueError(f"'{value}' is not a valid website URL.")
+        return candidate
 
 
 class ProjectSummary(BaseModel):
